@@ -5,6 +5,7 @@
 #include <memory>
 #include "Adafruit_TinyUSB.h"
 #include "ArduinoJson.h"
+#include <Preferences.h>
 
 #include "variables.h"
 #include "config.h"
@@ -24,6 +25,14 @@
 #define HID_REPORT_DESC_BATTERY_SIZE 16
 #define HID_REPORT_DESC_BATTERY_MAX_SIZE (HID_REPORT_DESC_BATTERY_HEADER_SIZE + HID_REPORT_DESC_BATTERY_SIZE * MAX_NUMBER_OF_DEVICES)
 
+//Ignore ADC noise: only report changes of at least this many %, or reaching 0 / 100
+#define BATTERY_DEAD_BAND 2
+//Save the level to flash (NVS) when it moved by at least this many % since the last save
+#define BATTERY_SAVE_DELTA 5
+//Reported before the first telemetry when nothing is stored (never seen device)
+#define BATTERY_DEFAULT_LEVEL 50
+#define BATTERY_NO_STORED_LEVEL 0xFF
+
 
 
 //--------------------------------------------------Variables--------------------------------------------------
@@ -34,6 +43,11 @@ bool hasBattery[MAX_NUMBER_OF_DEVICES] = {0};
 volatile uint8_t batteryLevel[MAX_NUMBER_OF_DEVICES] = {0};
 volatile bool batteryReceived[MAX_NUMBER_OF_DEVICES] = {0};
 volatile bool batteryReportPending[MAX_NUMBER_OF_DEVICES] = {0};
+
+//Last level saved in NVS, reported until the first telemetry
+//The host must get a value when the battery appears, otherwise UPower ignores it until restarted
+Preferences batteryPreferences;
+uint8_t batteryStoredLevel[MAX_NUMBER_OF_DEVICES];
 
 //TinyUSB keeps the pointer, must stay global
 uint8_t hidReportDescriptor[sizeof(desc_hid_report) + HID_REPORT_DESC_BATTERY_MAX_SIZE];
@@ -92,6 +106,65 @@ void readBatteryAttribute(const char* filename)
 
 
 
+void loadStoredBatteryLevels()
+{
+  batteryPreferences.begin("pmkBattery", false);
+
+  for(uint8_t deviceID = 0; deviceID < MAX_NUMBER_OF_DEVICES; deviceID++)
+  {
+    char key[8];
+    snprintf(key, sizeof(key), "level%u", deviceID);
+    batteryStoredLevel[deviceID] = batteryPreferences.getUChar(key, BATTERY_NO_STORED_LEVEL);
+
+    if(hasBattery[deviceID])
+    {
+      if(batteryStoredLevel[deviceID] == BATTERY_NO_STORED_LEVEL)
+      {
+        Serial.printf("Device %u: no stored battery level, using %u%% until first telemetry\r\n", deviceID, BATTERY_DEFAULT_LEVEL);
+      }
+      else
+      {
+        Serial.printf("Device %u: stored battery level %u%%\r\n", deviceID, batteryStoredLevel[deviceID]);
+      }
+    }
+  }
+}
+
+
+
+//Called from loop(), never from the ESP-NOW callback (flash write)
+void saveBatteryLevels()
+{
+  for(uint8_t deviceID = 0; deviceID < MAX_NUMBER_OF_DEVICES; deviceID++)
+  {
+    if(!hasBattery[deviceID] || !batteryReceived[deviceID])
+    {
+      continue;
+    }
+
+    uint8_t level = batteryLevel[deviceID];
+    uint8_t stored = batteryStoredLevel[deviceID];
+    uint8_t difference = level > stored ? level - stored : stored - level;
+
+    if(stored == BATTERY_NO_STORED_LEVEL || difference >= BATTERY_SAVE_DELTA)
+    {
+      char key[8];
+      snprintf(key, sizeof(key), "level%u", deviceID);
+      batteryPreferences.putUChar(key, level);
+      batteryStoredLevel[deviceID] = level;
+
+      #ifdef DEBUG
+      if(debug[4])
+      {
+        Serial.printf("Battery level saved: dId: %u, level: %u%%\r\n", deviceID, level);
+      }
+      #endif
+    }
+  }
+}
+
+
+
 void scanBatteryDevices()
 {
   for(uint8_t deviceID = 0; deviceID < MAX_NUMBER_OF_DEVICES; deviceID++)
@@ -113,6 +186,8 @@ void scanBatteryDevices()
     }
     directory = root.openNextFile();
   }
+
+  loadStoredBatteryLevels();
 }
 
 
@@ -191,7 +266,11 @@ void handleBattery()
     level = 100;
   }
 
-  if(!batteryReceived[deviceID] || batteryLevel[deviceID] != level)
+  uint8_t previous = batteryLevel[deviceID];
+  uint8_t difference = level > previous ? level - previous : previous - level;
+  bool reachedLimit = (level == 0 || level == 100) && level != previous;
+
+  if(!batteryReceived[deviceID] || difference >= BATTERY_DEAD_BAND || reachedLimit)
   {
     batteryLevel[deviceID] = level;
     batteryReceived[deviceID] = true;  //Set after the level so GET_REPORT never reads a stale value
@@ -204,6 +283,8 @@ void handleBattery()
 //Called from telemetryTask in loop()
 void sendBatteryReports()
 {
+  saveBatteryLevels();
+
   for(uint8_t deviceID = 0; deviceID < MAX_NUMBER_OF_DEVICES; deviceID++)
   {
     if(!batteryReportPending[deviceID])
@@ -253,13 +334,24 @@ uint16_t hid_get_report_callback(uint8_t report_id, hid_report_type_t report_typ
 
   uint8_t deviceID = report_id - RID_BATTERY_BASE;
 
-  //0 bytes until first telemetry: host shows unknown instead of 0 %
-  if(!hasBattery[deviceID] || !batteryReceived[deviceID])
+  if(!hasBattery[deviceID])
   {
     return 0;
   }
 
-  buffer[0] = batteryLevel[deviceID];
+  //Always answer with a value: without one at enumeration, UPower never picks the battery up
+  if(batteryReceived[deviceID])
+  {
+    buffer[0] = batteryLevel[deviceID];
+  }
+  else if(batteryStoredLevel[deviceID] != BATTERY_NO_STORED_LEVEL)
+  {
+    buffer[0] = batteryStoredLevel[deviceID];
+  }
+  else
+  {
+    buffer[0] = BATTERY_DEFAULT_LEVEL;
+  }
   return 1;
 }
 

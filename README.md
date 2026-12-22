@@ -41,7 +41,8 @@ Each `deviceName.json` holds the device ID, its MAC address and string flags (`"
 Every device with `isBattery` gets its own HID battery, using report ID `0x10 + deviceID` (0x10 to 0x17). The value is the battery % from the telemetry packet (0x00), clamped to 100.
 - Linux 7.1 or newer shows one battery per report ID: `/sys/class/power_supply/hid-<serial>-battery-<reportID in decimal>` (e.g. `-battery-17` for deviceID 1), and UPower / KDE Plasma pick them up. Older kernels only show one battery per HID device.
 - The battery list is read from the config files at boot. After adding or removing `isBattery`, run `restart`: `config` does not change it (the HID descriptor can only change on USB re-enumeration).
-- Until a device has sent its first telemetry packet, its battery shows as unknown. When a device turns off, its last value stays.
+- Until a device sends its first telemetry packet, the dongle reports the last level saved in its flash (NVS), or 50 % for a device it has never seen. UPower (and so Plasma) ignores a HID battery that has no value when it appears, until upowerd is restarted, so the dongle always answers with a value. The level is saved when it moved by 5 % or more. When a device turns off, its last value stays.
+- Changes smaller than 2 % are not reported (ADC noise), except reaching 0 or 100 %.
 - HID has no field for names, so all batteries show up with the dongle name.
 - `debug 4` prints the battery HID reports on the serial port.
 
