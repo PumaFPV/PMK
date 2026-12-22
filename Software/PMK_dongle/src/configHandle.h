@@ -34,13 +34,14 @@ uint8_t getNumberOfDevices()
 
 
 
-const char* getAttribute(const char* filename, const char* attributeName) 
+//Returns a copy, the JSON document is freed when the function returns. Empty if missing
+String getAttribute(const char* filename, const char* attributeName) 
 {
   File32 file = fatfs.open(filename, O_READ);
   if(!file)
   {
     Serial.printf("Failed to open file for reading\r\n");
-    return 0;
+    return String();
   }
 
   size_t size = file.size();
@@ -49,15 +50,19 @@ const char* getAttribute(const char* filename, const char* attributeName)
   file.readBytes(buf.get(), size);
   file.close();
 
-  DynamicJsonDocument doc(1024);
-  DeserializationError error = deserializeJson(doc, buf.get());
+  JsonDocument doc;
+  DeserializationError error = deserializeJson(doc, buf.get(), size);
   if (error) {
     Serial.println("Failed to parse JSON");
-    return 0;
+    return String();
   }
 
   const char* value = doc[attributeName].as<const char*>();
-  return value;
+  if(value == nullptr)
+  {
+    return String();
+  }
+  return String(value);
 }
 
 
@@ -207,7 +212,7 @@ void loadMouseConfig(const char* filename, uint8_t deviceID, uint8_t layerID)
     return;
   }
 
-  dpi[deviceID][layerID] = static_cast<int8_t>(std::atoi(getAttribute(filename, "dpi")));
+  dpi[deviceID][layerID] = static_cast<int8_t>(getAttribute(filename, "dpi").toInt());
   Serial.printf("Setting DPI to %i for device: %u layer %u\r\n", dpi[deviceID][layerID], deviceID, layerID);
 
 }
@@ -275,7 +280,7 @@ void configureKeyboard(char* deviceName, char* filePath)
     if(layerFolder.open(kbLayerFile))
     {
       Serial.printf("Successfully opened %s\r\n", kbLayerFile);
-      uint8_t deviceID = static_cast<uint8_t>(std::atoi(getAttribute(filePath, "deviceID"))); // TODO make this clean one day
+      uint8_t deviceID = static_cast<uint8_t>(getAttribute(filePath, "deviceID").toInt()); // TODO make this clean one day
       loadKeyConfig(kbLayerFile, deviceID, currentLayer);
     }
     else
@@ -304,7 +309,7 @@ void configureLed(char* deviceName, char* filePath)
     if(layerFolder.open(ledLayerFile))
     {
       Serial.printf("Successfully opened %s\r\n", ledLayerFile);
-      uint8_t deviceID = static_cast<uint8_t>(std::atoi(getAttribute(filePath, "deviceID")));
+      uint8_t deviceID = static_cast<uint8_t>(getAttribute(filePath, "deviceID").toInt());
       loadLedConfig(ledLayerFile, deviceID, currentLayer);
     }
     else
@@ -333,7 +338,7 @@ void configureMouse(char* deviceName, char* filePath)
     if(layerFolder.open(mouseLayerFile))
     {
       Serial.printf("Successfully opened %s\r\n", mouseLayerFile);
-      uint8_t deviceID = static_cast<uint8_t>(std::atoi(getAttribute(filePath, "deviceID")));
+      uint8_t deviceID = static_cast<uint8_t>(getAttribute(filePath, "deviceID").toInt());
       loadMouseConfig(mouseLayerFile, deviceID, currentLayer);
     }
     else
@@ -370,8 +375,8 @@ void configureDevices(File32 devicePath, char* deviceName)
     {
       //We are at the config json file that contains MAC address, etc...
       Serial.printf("File path: %s \r\n", filePath);
-      Serial.printf("Device ID: %s \r\n", getAttribute(filePath, "deviceID"));  //Used to check if we can properly read attributes
-      Serial.printf("Config name: %s \r\n", getAttribute(filePath, "deviceName"));
+      Serial.printf("Device ID: %s \r\n", getAttribute(filePath, "deviceID").c_str());  //Used to check if we can properly read attributes
+      Serial.printf("Config name: %s \r\n", getAttribute(filePath, "deviceName").c_str());
       addDeviceAddress(filePath); //Add the device address to the array of ESP-NOW devices
     }
     else
