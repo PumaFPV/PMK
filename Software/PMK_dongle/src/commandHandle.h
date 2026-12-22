@@ -64,7 +64,7 @@ void helpCallback(cmd* cmdPtr)
     Serial.printf("   config / load: Reload configuration files\r\n");
     Serial.printf("   l 0 / L 0 / l 1 / L 1 / l 2... : Force the current layer to... If one keybind moves to new layer it will be ignored use l-1 command to reset force layer\r\n");
     Serial.printf("   l -1 / esc : disable forced layer\r\n");
-    Serial.printf("   debug 1 / 2... : Toggle debug output. Different kind of debug available\r\n");
+    Serial.printf("   debug 0 / 1 ... 7 : Toggle debug output. Different kind of debug available\r\n");
     Serial.printf("      debug 4 : battery HID reports sent to the host\r\n");
 }
 
@@ -204,14 +204,14 @@ void debugCallback(cmd* cmdPtr)
     
     if(arg.isSet())
     {
-        if(0 < debugIndex && debugIndex < 9)
+        if(debugIndex < sizeof(debug) / sizeof(debug[0]))  //debug[] has 8 entries: 0 to 7
         {
             debug[debugIndex] = !debug[debugIndex];
             Serial.printf("debug %i swapped to %i\r\n", debugIndex, debug[debugIndex]);
         }
         else
         {
-            Serial.printf("Invalid debug value.\r\nExpected values from 1 to 8.\r\n");
+            Serial.printf("Invalid debug value.\r\nExpected values from 0 to 7.\r\n");
         }
     }
 
