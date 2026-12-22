@@ -1,7 +1,7 @@
 #pragma once
 
 #define MAX_NUMBER_OF_PMK_DEVICES 8
-#define MAX_NUMBER_OF_KEYS 8
+#define MAX_NUMBER_OF_KEYS_PER_PACKET 8  //Keys pressed at once in a keyboard packet, not MAX_NUMBER_OF_KEYS (keys per layer, config.h)
 #define MAX_NUMBER_OF_DEEJ_KNOBS 8
 
 #include "Arduino.h"
@@ -65,7 +65,7 @@ typedef struct telemetryStruct {
 typedef struct keyboardStruct {
     uint8_t deviceID;
     const uint8_t packetType = 1;
-    uint8_t key[MAX_NUMBER_OF_KEYS] = {0};
+    uint8_t key[MAX_NUMBER_OF_KEYS_PER_PACKET] = {0};
 }   keyboardStruct;
 
 
@@ -185,7 +185,7 @@ void setupPMK()
     {
         keyboardPacket[deviceID].deviceID = deviceID;
 
-        for(uint8_t keyID = 0; keyID < MAX_NUMBER_OF_KEYS; keyID++)
+        for(uint8_t keyID = 0; keyID < MAX_NUMBER_OF_KEYS_PER_PACKET; keyID++)
         {
             keyboardPacket[deviceID].key[keyID] = 0;
             knobPacket[deviceID].knob[keyID] = 0;   // not really a keyID but you get the idea
