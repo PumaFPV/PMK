@@ -127,6 +127,14 @@ void setup()
   // Set up midi
   usbMIDI.begin();
 
+  //USB is started by the core before setup(): if the host already enumerated, it missed HID and MIDI, re-enumerate
+  if(TinyUSBDevice.mounted())
+  {
+    TinyUSBDevice.detach();
+    delay(10);
+    TinyUSBDevice.attach();
+  }
+
 
   //Serial.printf("Waiting for USB HID to be mounted...\r\n");
   while( !TinyUSBDevice.mounted() ) delay(1);
