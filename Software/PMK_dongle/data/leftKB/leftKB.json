@@ -11,6 +11,7 @@
     "isActuator": "false",
     "isDisplay": "false",
     "isSerial": "false",
+    "isBattery": "true",
 	
 	"layerModifier":
 	{

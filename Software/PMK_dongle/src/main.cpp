@@ -6,7 +6,7 @@
 //TO DO delete this file
 #include "config.h"
 
-#define FIRMWARE_REV "dongle-dev-1.1.0dev"
+#define FIRMWARE_REV "dongle-dev-1.0.3dev"
 
 //Include library
 #include "WiFi.h"
@@ -22,6 +22,7 @@
 #include "variables.h"
 
 #include "pmk.h"
+#include "batteryHandle.h"
 #include "USBHandle.h"
 #include "espNowHandle.h"
 #include "fsHandle.h"
@@ -112,11 +113,14 @@ void setup()
   // Set up HID
   //usb_hid.setBootProtocol(HID_ITF_PROTOCOL_KEYBOARD);
   usb_hid.setPollInterval(2);
-  usb_hid.setReportDescriptor(desc_hid_report, sizeof(desc_hid_report));
+  //Battery list is read from FatFS and fixed until reboot
+  scanBatteryDevices();
+  buildHidReportDescriptor();
+  usb_hid.setReportDescriptor(hidReportDescriptor, hidReportDescriptorLength);
   usb_hid.setStringDescriptor("PMK");
 
-  // Set up output report (on control endpoint) for Capslock indicator
-  usb_hid.setReportCallback(NULL, hid_report_callback);
+  // Set up output report (on control endpoint) for Capslock indicator, get report for battery polling
+  usb_hid.setReportCallback(hid_get_report_callback, hid_report_callback);
   
   usb_hid.begin();
 
@@ -282,6 +286,7 @@ void loop()
 
     //**functions
     //Serial.printf("Proc temp: %.1f °C\r\n", temperatureRead());
+    sendBatteryReports();
 
     telemetryTask.endTime = micros();
     telemetryTask.counter++;

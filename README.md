@@ -32,6 +32,19 @@ Exemple file structure can be found [here](https://github.com/PumaFPV/PMK/tree/m
 
 For more details about devices configurations / capabilities check the [Protocol](https://github.com/PumaFPV/PMK?tab=readme-ov-file#protocols) chapter.
 
+### Device config file - flags
+Each `deviceName.json` holds the device ID, its MAC address and string flags (`"true"` / `"false"`) for what the device can do: `isKeyboard`, `isMouse`, `isGamepad`, `isLed`, `isKnob`, `isActuator`, `isDisplay`, `isSerial` and `isBattery`.
+
+`"isBattery": "true"` makes the dongle report the device battery to the host over USB HID (see below). Leave it out, or set it to `"false"`, for devices without a battery (e.g. wired gamepads), otherwise the host shows a battery stuck at unknown.
+
+### Battery level on the host (USB HID)
+Every device with `isBattery` gets its own HID battery, using report ID `0x10 + deviceID` (0x10 to 0x17). The value is the battery % from the telemetry packet (0x00), clamped to 100.
+- Linux 7.1 or newer shows one battery per report ID: `/sys/class/power_supply/hid-<serial>-battery-<reportID in decimal>` (e.g. `-battery-17` for deviceID 1), and UPower / KDE Plasma pick them up. Older kernels only show one battery per HID device.
+- The battery list is read from the config files at boot. After adding or removing `isBattery`, run `restart`: `config` does not change it (the HID descriptor can only change on USB re-enumeration).
+- Until a device has sent its first telemetry packet, its battery shows as unknown. When a device turns off, its last value stays.
+- HID has no field for names, so all batteries show up with the dongle name.
+- `debug 4` prints the battery HID reports on the serial port.
+
 ### Keyboard config file - HID codes
 Check out the [PMK HID keyboard keycodes.md](https://github.com/PumaFPV/PMK/blob/main/PMK%20HID%20keyboard%20keycodes.md) for more information on which code corresponds to which key.
 

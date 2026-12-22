@@ -65,6 +65,7 @@ void helpCallback(cmd* cmdPtr)
     Serial.printf("   l 0 / L 0 / l 1 / L 1 / l 2... : Force the current layer to... If one keybind moves to new layer it will be ignored use l-1 command to reset force layer\r\n");
     Serial.printf("   l -1 / esc : disable forced layer\r\n");
     Serial.printf("   debug 1 / 2... : Toggle debug output. Different kind of debug available\r\n");
+    Serial.printf("      debug 4 : battery HID reports sent to the host\r\n");
 }
 
 

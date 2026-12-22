@@ -357,7 +357,7 @@ void loop()
       uint32_t batteryVolt = analogReadMilliVolts(PIN_VBAT);
 
       //telemetryPacket.battery = map(batteryADC, 2789, 3550, 0, 100);
-      telemetryPacket.battery = map(batteryVolt, 1750, 2100, 0, 100);
+      telemetryPacket.battery = constrain(map(batteryVolt, 1750, 2100, 0, 100), 0, 100);  //Below 1750 mV map() goes negative and wraps in uint8_t
       //Serial.printf("%%: %u, mV: %u\r\n", /*batteryADC,*/ telemetryPacket.battery, batteryVolt);
 
       if(telemetryPacket.battery < LOW_BATTERY_THRESHOLD)

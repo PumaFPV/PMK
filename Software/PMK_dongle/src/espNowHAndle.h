@@ -3,6 +3,7 @@
 
 #include "Arduino.h"
 #include "pmk.h"
+#include "batteryHandle.h"
 
 esp_now_peer_info_t peerInfo;
 
@@ -37,6 +38,7 @@ void handleReceivedPacket(packetStruct receivedPacket)
     case 0:
       //Serial.printf("Telem Packet\r\n");
       convertPacket2Telemetry(receivedPacket);
+      handleBattery();
       if(battery)
       {
         Serial.printf("dId: %u, battery: %u\r\n", telemetryPacket.deviceID, telemetryPacket.battery);
