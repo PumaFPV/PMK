@@ -6,7 +6,7 @@
 //TO DO delete this file
 #include "config.h"
 
-#define FIRMWARE_REV "dongle-dev-1.0.3dev"
+#define FIRMWARE_REV "dongle-dev-1.0.3"
 
 //Include library
 #include "WiFi.h"
